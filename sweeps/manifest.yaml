@@ -1,6 +1,7 @@
 # Stages of docs/plan-01-one-band-where.md, model Qwen3-14B (40 layers; the paper's first third = layers 0-12).
 # "paper:<file>" = a sweep file of the authors' repo, run unchanged (same configs, same hashed seeds).
-# Windows of the band: X = layers 0-3, Y = layers 9-12 (0-based, inclusive). Strengths = the 11 bins of Table 1.
+# Windows of the band: X = layers 0-3, Y = layers 9-12 (0-based, inclusive). Strengths = the 11 bins of Table 1, except
+# match / where / thirds: per-window strengths matched on the detectability measured by band + extra (docs/process_report.md).
 
 check:   # 2 jobs: GPU path + prompts/token maps + time per sample (100 samples); activation sizes per layer (no perturbation)
   - sweeps/qwen3_14b/check.yaml
@@ -20,9 +21,23 @@ band:    # the paper's questions ("which sentence?", "was a perturbation applied
   - sweeps/qwen3_14b/win_yesno_dropout.yaml
   - sweeps/qwen3_14b/win_yesno_noise.yaml
 
-where:   # the new question: window X or window Y? (src/lmi/where.py)
+match:   # at the where strengths of each window: "which sentence?" (the salience covariate), detection, yes-bias, comprehension (X)
+  - sweeps/qwen3_14b/match_loc_dropout.yaml
+  - sweeps/qwen3_14b/match_loc_noise.yaml
+  - sweeps/qwen3_14b/match_yesno_dropout.yaml
+  - sweeps/qwen3_14b/match_yesno_noise.yaml
+  - sweeps/qwen3_14b/match_ctrl_dropout.yaml
+  - sweeps/qwen3_14b/match_ctrl_noise.yaml
+  - sweeps/qwen3_14b/match_topic_dropout.yaml
+  - sweeps/qwen3_14b/match_topic_noise.yaml
+
+where:   # the new question: window X or window Y? (src/lmi/where.py), per-window strengths, levels crossed 3 x 3; "stronger" = the salience covariate in context; pairlabel = BRALTO/SIVEK control; single matched on detection
   - sweeps/qwen3_14b/where_pair_dropout.yaml
   - sweeps/qwen3_14b/where_pair_noise.yaml
+  - sweeps/qwen3_14b/where_stronger_dropout.yaml
+  - sweeps/qwen3_14b/where_stronger_noise.yaml
+  - sweeps/qwen3_14b/where_pairlabel_dropout.yaml
+  - sweeps/qwen3_14b/where_pairlabel_noise.yaml
   - sweeps/qwen3_14b/where_single_dropout.yaml
   - sweeps/qwen3_14b/where_single_noise.yaml
 
@@ -36,3 +51,9 @@ extra:   # recommended by the design review, run with anchor + band: per-window 
   - sweeps/qwen3_14b/extra_win_ctrl_noise.yaml
   - sweeps/qwen3_14b/extra_win_topic_dropout.yaml
   - sweeps/qwen3_14b/extra_win_topic_noise.yaml
+
+thirds:  # optional: Fig. 27's middle and last thirds above the Table 1 range, with comprehension; calibration for comparing bands
+  - sweeps/qwen3_14b/thirds_loc_dropout.yaml
+  - sweeps/qwen3_14b/thirds_loc_noise.yaml
+  - sweeps/qwen3_14b/thirds_topic_dropout.yaml
+  - sweeps/qwen3_14b/thirds_topic_noise.yaml

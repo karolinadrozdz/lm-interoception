@@ -1,0 +1,10 @@
+# Stage match: "Which sentence?" per window, measured at the exact matched strengths (the salience covariate of the where analysis), at the where-stage strengths of each window (X 0.277/0.311/0.354, Y 0.568/0.621/0.707; Y 0.492/0.572/0.636 for the single format).
+program: spe-localize
+name: qwen3_14b-match-loc-dropout
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: match}
+  experiment.num_samples: {value: 1000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  perturbation.target_perturbation: {value: DROPOUT}
+  hydra_overrides: {values: ["perturbation.first_layer=0 perturbation.last_layer=3 perturbation.dropout_rate=0.277", "perturbation.first_layer=0 perturbation.last_layer=3 perturbation.dropout_rate=0.311", "perturbation.first_layer=0 perturbation.last_layer=3 perturbation.dropout_rate=0.354", "perturbation.first_layer=9 perturbation.last_layer=12 perturbation.dropout_rate=0.568", "perturbation.first_layer=9 perturbation.last_layer=12 perturbation.dropout_rate=0.621", "perturbation.first_layer=9 perturbation.last_layer=12 perturbation.dropout_rate=0.707", "perturbation.first_layer=9 perturbation.last_layer=12 perturbation.dropout_rate=0.492", "perturbation.first_layer=9 perturbation.last_layer=12 perturbation.dropout_rate=0.572", "perturbation.first_layer=9 perturbation.last_layer=12 perturbation.dropout_rate=0.636"]}

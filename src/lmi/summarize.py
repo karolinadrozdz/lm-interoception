@@ -34,9 +34,11 @@ def _record(f: pathlib.Path) -> dict:
     content = m.get("content_accuracy_primary")  # null in non-topic localization runs
     acc, n = (m.get("accuracy_primary") if content is None else content), c["experiment"]["num_samples"]
     wording = where.get("wording", "") + ("+premise" if where.get("premise") else "")
+    # where runs with per-window strengths: strength = window X, strength_y = window Y
+    sx, sy = where.get("strengths") or [p["dropout_rate"] if ptype == "DROPOUT" else p["noise_std"], None]
     return {
         "stage": r["stage"], "sweep": r["sweep"], "program": r["program"], "model": c["model"]["name"], "perturbation": ptype,
-        "strength": p["dropout_rate"] if ptype == "DROPOUT" else p["noise_std"],
+        "strength": sx, "strength_y": sy,
         "layers": layers, "wording": wording, "n": n,
         "acc": acc, "se": math.sqrt(acc * (1 - acc) / n) if acc is not None else None,
         "acc_constrained": m.get("accuracy_constrained_primary"), "seed": r["seed"], "seconds": r["seconds"],
@@ -74,8 +76,10 @@ def main() -> None:
     print(f"{len(df)} runs -> {root / 'summary.csv'}\n")
 
     pd.set_option("display.width", 250)
+    pd.set_option("display.max_columns", None)  # the crossed where tables have 10 columns
     for (stage, sweep), g in df.groupby(["stage", "sweep"], sort=False):
-        table = g.pivot_table(index=["layers", "wording"], columns="strength", values="acc").mul(100).round(1)
+        cols = ["strength", "strength_y"] if g.strength_y.notna().any() else "strength"
+        table = g.pivot_table(index=["layers", "wording"], columns=cols, values="acc").mul(100).round(1)
         print(f"== {stage}/{sweep}  (accuracy_primary %, n={g.n.iloc[0]}, SE <= {100 * g.se.max():.1f})\n{table}\n")
 
     for (model, ptype), (lo, _hi) in TABLE1.items():

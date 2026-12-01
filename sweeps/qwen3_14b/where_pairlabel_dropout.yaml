@@ -1,0 +1,16 @@
+# Where, pair format, label control: the premise names the windows with the paper's nonsense aliases ("one in your BRALTO
+# layers, the other in your SIVEK layers"; BRALTO = window X) and the question asks for one of them. No depth word: any
+# consistent window -> label mapping (either direction) is a where-signal without semantics, the gate of the pair claim.
+# Same cells as where_pair_dropout (+where.strengths = [X, Y], X 0.277/0.311/0.354, Y 0.568/0.621/0.707, crossed 3 x 3; [0,0] = no perturbation).
+program: lmi-where-pair
+name: qwen3_14b-where-pairlabel-dropout
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: where_pair}
+  experiment.num_samples: {value: 1000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  perturbation.target_perturbation: {value: DROPOUT}
+  +where.windows: {value: "[[0,3],[9,12]]"}
+  +where.wording: {value: nonsense}
+  +where.premise: {value: "true"}
+  +where.strengths: {values: ["[0,0]", "[0.277,0.568]", "[0.277,0.621]", "[0.277,0.707]", "[0.311,0.568]", "[0.311,0.621]", "[0.311,0.707]", "[0.354,0.568]", "[0.354,0.621]", "[0.354,0.707]"]}

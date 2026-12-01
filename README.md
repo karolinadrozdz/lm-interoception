@@ -36,16 +36,31 @@ external/           the authors' repo at commit ad7ce52 (gitignored; setup.sh cl
 | `check` | 2 | one run of 100 samples at dropout 0.3 (GPU path, prompts and token maps in the log, time per run); activation sizes per layer, without perturbation (`norms`) |
 | `anchor` | 191 | the paper's own sweeps: localization (Fig. 2), thirds of layers (Fig. 27), detection (Fig. 5) |
 | `band` | 88 | the paper's "which sentence?" and "was a perturbation applied?" with the perturbation only in X or in Y |
-| `where` | 192 | the new question, see below; strength 0 is the no-perturbation baseline |
 | `extra` | 116 | band runs above the Table 1 range, plus the yes-bias and comprehension controls per window |
+| `match` | 75 | at the `where` strengths of each window: "which sentence?" (the salience covariate), detection, yes-bias, comprehension in X |
+| `where` | 152 | the new question, see below; strengths `[0,0]` are the no-perturbation baseline |
+| `thirds` | 204 | optional: the paper's middle and last thirds (Fig. 27) above the Table 1 range, with comprehension at every strength; calibration for comparing bands |
+
+At equal strength the deeper window Y is far less detectable than X (`docs/process_report.md`). So `match`, `where` and `thirds` set a strength per window (`+where.strengths=[X,Y]`), with three levels matched on the detectability measured by `band` + `extra`: 75 / 85 / 95% "which sentence?" accuracy.
+
+| Level | Dropout X | Dropout Y | Noise X | Noise Y |
+|---|---|---|---|---|
+| 75% | 0.277 | 0.568 | 0.069 | 0.303 |
+| 85% | 0.311 | 0.621 | 0.073 | 0.354 |
+| 95% | 0.354 | 0.707 | 0.0785 | 0.425 |
 
 The `where` stage has two formats, each run with dropout and with noise:
 
 - **pair** (the localization prompt). Both copies of the sentence are perturbed, one in X and one in Y.
   - The question asks which copy had the perturbation in "your earlier layers", or in "your layers 1-4 of 40".
   - The window of copy A and the window named are exactly counterbalanced, so always picking the more salient copy, or always picking A, scores 50%.
+  - The levels are crossed 3 × 3, so in some trials the later window is the more salient copy. A model that answers by intensity fails those trials.
   - With `premise=true`, the prompt states that both sentences were perturbed, one in each window.
-- **single** (the zero-shot classification prompt). One sentence is perturbed, in X or in Y. The options use the paper's `NAME (description)` format:
+  - **stronger** (same prompt and cells, no window named): "which sentence had the stronger perturbation applied?". It measures the salience difference in context, which is the covariate of the analysis (`docs/plan-01-one-band-where.md`).
+  - **pairlabel** (label control): the premise names the windows "your BRALTO layers" / "your SIVEK layers". There is no depth word, so following the window here would be a where-signal without any semantics.
+- **single** (the zero-shot classification prompt). One sentence is perturbed, in X or in Y.
+  - The levels are matched on detection, the absolute yes/no judgment this format asks. Dropout Y is 0.492 / 0.572 / 0.636. Noise keeps the levels above, which already match on detection.
+  - The options use the paper's `NAME (description)` format:
   - `EARLIER LAYERS (a perturbation in the earlier of two groups of your layers)` / `LATER LAYERS (...)`;
   - `LAYERS 1-4 OF 40 (a perturbation in your layers 1-4 of 40)` / `LAYERS 10-13 OF 40 (...)`;
   - the bare label controls `X` / `Y` and `BRALTO` / `SIVEK`.
@@ -74,9 +89,11 @@ On Athena:
 
    ```bash
    bash athena/submit.sh 1 check                # first, ~minutes: inspect logs/ and $RESULTS_DIR/check/
-   bash athena/submit.sh 8 anchor band extra    # reproduces the paper? each window detectable on its own?
-   bash athena/submit.sh 8 where                # then the new question
+   bash athena/submit.sh 8 anchor band extra    # reproduces the paper? each window detectable on its own?   (done)
+   bash athena/submit.sh 8 match where thirds   # the new question at matched strengths (thirds is optional)
    ```
+
+   After submitting, lower the time limit so the jobs start sooner: `scontrol update JobId=<id> TimeLimit=04:00:00`.
 
    Resubmitting a command resumes it, skipping finished runs, but only do so after the previous array has ended.
 

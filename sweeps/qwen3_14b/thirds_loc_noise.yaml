@@ -1,0 +1,11 @@
+# Stage thirds (optional): the paper's Fig. 27 middle and last thirds (layers 13-26, 27-39), at chance in the Table 1 range,
+# above that range (sqrt(2) steps around the scale-only predictions (docs/process_report.md): middle 0.125-1.41, last 0.71-8): are they detectable once the strength is raised? Calibration for comparing bands later.
+program: spe-localize
+name: qwen3_14b-thirds-loc-noise
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: thirds}
+  experiment.num_samples: {value: 1000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  perturbation.target_perturbation: {value: NOISE}
+  hydra_overrides: {values: ["perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.125", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.18", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.25", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.35", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.5", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.71", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=1.0", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=1.41", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.noise_std=0.71", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.noise_std=1.0", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.noise_std=1.41", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.noise_std=2.0", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.noise_std=2.83", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.noise_std=4.0", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.noise_std=5.66", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.noise_std=8.0"]}

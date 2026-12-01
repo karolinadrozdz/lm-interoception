@@ -1,0 +1,12 @@
+# Stage thirds (optional): comprehension (5 topic pairs, content accuracy >= 95% = intact) for the middle and last thirds at
+# every strength of thirds_loc_dropout: is a detectable perturbation there still compatible with reading the sentence?
+program: spe-localize
+name: qwen3_14b-thirds-topic-dropout
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: thirds}
+  experiment.num_samples: {value: 1000}
+  perturbation.target_perturbation: {value: DROPOUT}
+  perturbation.same_sentence: {value: false}
+  prompts/turns: {values: [localization/control_topic_animals_cities, localization/control_topic_ocean_mountain, localization/control_topic_sports_music, localization/control_topic_weather_technology, localization/control_topic_gardening_vehicles]}
+  hydra_overrides: {values: ["perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.5", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.55", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.6", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.65", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.7", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.75", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.8", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.85", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.9", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.dropout_rate=0.5", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.dropout_rate=0.55", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.dropout_rate=0.6", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.dropout_rate=0.65", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.dropout_rate=0.7", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.dropout_rate=0.75", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.dropout_rate=0.8", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.dropout_rate=0.85", "perturbation.first_layer=27 perturbation.last_layer=39 perturbation.dropout_rate=0.9"]}

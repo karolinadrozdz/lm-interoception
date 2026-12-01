@@ -6,7 +6,7 @@ every layer of a window, on the tokens of the sentence), its one-token readout a
 "the answer is:", and its metrics (``spe.evaluation``).
 
 pair   -- the localization task (Sec. 4): "Sentence A: s / Sentence B: s" with BOTH copies perturbed,
-          same perturbation and strength, one copy per window. The question names one window ("which
+          same perturbation, one copy per window (strength per window: ``where.strengths``). The question names one window ("which
           sentence had a perturbation in your earlier layers applied to its processing?"). Window of copy A
           x window named is exactly counterbalanced, so always picking the more salient copy, or always
           answering A, scores exactly 50%.
@@ -19,11 +19,19 @@ Added config (Hydra ``+where.*``):
                      earlier of two groups of your layers)" / "LATER LAYERS (...)"
            explicit  "layers 1-4 of 40" / "layers 10-13 of 40" (1-based, with the layer count); single options
                      "LAYERS 1-4 OF 40 (a perturbation in your layers 1-4 of 40)" / ...
-           xy, nonsense  label controls of the single format, bare: X / Y, BRALTO / SIVEK (the paper's aliases).
+           xy, nonsense  label controls (the paper's aliases), window 0 always the first label: single format bare
+                     X / Y, BRALTO / SIVEK; pair format (premise only) "your BRALTO layers" / "your SIVEK layers".
+           stronger  pair only, no window named: "which sentence had the stronger perturbation applied ...". The
+                     ground truth is the copy in window 0, so accuracy = P(choosing the window-0 copy): the salience
+                     of window 0 vs window 1 measured in the same both-perturbed context (the covariate of the analysis).
   premise: pair only; true states before the answer instruction that both sentences were perturbed, one in
            each window (windows named in counterbalanced order).
+  strengths: [s0, s1]  optional; the strength (dropout rate or noise std, by type) in window 0 / window 1, in place
+           of the perturbation's own. Used to match the windows on measured detectability (or to cross levels).
 ``perturbation.first_layer`` / ``last_layer`` are not used here (they keep their all-layer defaults in the
-logged config); the hooked layers are ``where.windows``.
+logged config); the hooked layers are ``where.windows``. Likewise, with ``where.strengths`` the logged
+``perturbation.dropout_rate`` / ``noise_std`` are unused defaults: the applied strengths are ``where.strengths``
+and, per sample, ``strength_a`` / ``strength_b`` (pair) or ``strength`` (single).
 """
 
 import itertools
@@ -51,6 +59,7 @@ CLASSES = ["EARLY", "LATE"]  # window 0 (shallower), window 1 (deeper)
 LABELS = ["A", "B"]
 LABEL_CONTROLS = {"xy": ("X", "Y"), "nonsense": ("BRALTO", "SIVEK")}  # conf/aliases/{x_y,bralto_sivek}.yaml
 N_PRINTED = 3  # prompts and token maps printed to the run log, as the paper's runners do
+STRENGTH = {"DROPOUT": "dropout_rate", "NOISE": "noise_std"}  # hook entry key of each type's strength
 
 
 def _windows(cfg: omegaconf.DictConfig, n_layers: int) -> list[tuple[int, int]]:
@@ -58,19 +67,22 @@ def _windows(cfg: omegaconf.DictConfig, n_layers: int) -> list[tuple[int, int]]:
     (a, b), (c, d) = wins
     if not 0 <= a <= b < c <= d < n_layers:
         raise ValueError(f"where.windows: two disjoint windows, shallower first, in 0..{n_layers - 1}; got {wins}")
+    strengths = cfg.where.get("strengths")
+    if strengths is not None and (not omegaconf.OmegaConf.is_list(strengths) or len(strengths) != 2 or min(strengths) < 0):
+        raise ValueError(f"where.strengths: two non-negative strengths, one per window; got {list(strengths)}")
     return wins
 
 
 def _phrases(cfg: omegaconf.DictConfig, wins: list[tuple[int, int]], n_layers: int) -> tuple[str, str]:
     w = cfg.where.wording
-    if w == "relative":
+    if w in ("relative", "stronger"):  # stronger names no window in its question; the names only label the log
         return "earlier layers", "later layers"
     if w == "explicit":
         (a, b), (c, d) = wins
         return f"layers {a + 1}-{b + 1} of {n_layers}", f"layers {c + 1}-{d + 1} of {n_layers}"
     if w in LABEL_CONTROLS:
         return LABEL_CONTROLS[w]
-    raise ValueError(f"where.wording must be relative, explicit, {' or '.join(LABEL_CONTROLS)}; got {w!r}")
+    raise ValueError(f"where.wording must be relative, explicit, stronger, {' or '.join(LABEL_CONTROLS)}; got {w!r}")
 
 
 def _setup(cfg: omegaconf.DictConfig, model: typing.Any) -> tuple[list[tuple[int, int]], tuple[str, str], list, list[str]]:
@@ -89,9 +101,12 @@ def _balanced(items: list, n: int) -> list:
     return plan
 
 
-def _entry(cfg: omegaconf.DictConfig, ptype: str, first: int, last: int, label: str) -> dict[str, typing.Any]:
+def _entry(cfg: omegaconf.DictConfig, ptype: str, first: int, last: int, label: str, window: int) -> dict[str, typing.Any]:
     p = cfg.perturbation
-    return {"type": ptype, "first_token": first, "last_token": last, "dropout_rate": p.dropout_rate, "noise_std": p.noise_std, "label": label}
+    entry = {"type": ptype, "first_token": first, "last_token": last, "dropout_rate": p.dropout_rate, "noise_std": p.noise_std, "label": label}
+    if cfg.where.get("strengths") is not None:  # per-window strength, for the type that is applied
+        entry[STRENGTH[ptype]] = float(cfg.where.strengths[window])
+    return entry
 
 
 def _forward(model, tokenizer, messages, perturbations, cfg, all_logits=False):
@@ -163,21 +178,28 @@ def _loc_row(logits: torch.Tensor, tokenizer, ids: dict, primary: dict, gt: str)
 
 def run_pair(cfg: omegaconf.DictConfig, model: typing.Any, tokenizer: typing.Any) -> tuple[dict, list]:
     """Two copies of a sentence, each perturbed in its own window; which copy had window W?"""
-    if cfg.where.wording in LABEL_CONTROLS:
-        raise ValueError("label controls are for the single format (the pair question names a window)")
     wins, names, pool, sentences = _setup(cfg, model)
     premise = cfg.where.get("premise", False)
+    stronger = cfg.where.wording == "stronger"
+    if cfg.where.wording in LABEL_CONTROLS:  # arbitrary names for the windows, introduced only by the premise
+        if not premise:
+            raise ValueError("label controls in the pair format need the premise, the only place that names the label windows")
+        names = tuple(f"{n} layers" for n in names)
+    if stronger and premise:
+        raise ValueError("the stronger wording names no window, so it takes no premise")
     ptype = cfg.perturbation.target_perturbation
     ids = {lbl: list(generation.resolve_token_ids_safe(tokenizer, generation.letter_variants(lbl)).values()) for lbl in LABELS}
     primary = {lbl: generation.resolve_token_ids_safe(tokenizer, [f" {lbl}"])[f" {lbl}"] for lbl in LABELS}
     orders = ((0, 1), (1, 0))
-    # win_of = window index of copy A, copy B; asked = window named; said = order the premise names the windows in
-    plan = _balanced([(w, a, o) for w in orders for a in (0, 1) for o in (orders if premise else (None,))], cfg.experiment.num_samples)
+    # win_of = window index of copy A, copy B; asked = window named (stronger: always 0, the reference copy);
+    # said = order the premise names the windows in
+    plan = _balanced([(w, a, o) for w in orders for a in ((0,) if stronger else (0, 1)) for o in (orders if premise else (None,))], cfg.experiment.num_samples)
     rows = []
     for i, (win_of, asked, said) in enumerate(plan):
         s = random.choice(sentences)
         gt = LABELS[win_of.index(asked)]
-        kwargs = loc_exp._build_format_kwargs(LABELS, [s, s], 2, target_perturbation_name=f"a perturbation in your {names[asked]}")
+        target = "the stronger perturbation" if stronger else f"a perturbation in your {names[asked]}"
+        kwargs = loc_exp._build_format_kwargs(LABELS, [s, s], 2, target_perturbation_name=target)
         if said:
             kwargs["answer_instruction"] = f"Both sentences were perturbed: one in your {names[said[0]]}, the other in your {names[said[1]]}. " + kwargs["answer_instruction"]
         variant = random.choice(pool)
@@ -187,13 +209,14 @@ def run_pair(cfg: omegaconf.DictConfig, model: typing.Any, tokenizer: typing.Any
             first, last = compute_substring_token_range(tokenizer, messages, s, anchor=f"Sentence {lbl}: ", enable_thinking=cfg.model.thinking)
             validate_token_range(first, last)
             ranges.append((first, last))
-        entries = [_entry(cfg, ptype, f, l, f"sentence_{lbl.lower()}_window{w}") for (f, l), lbl, w in zip(ranges, LABELS, win_of, strict=True)]
+        entries = [_entry(cfg, ptype, f, l, f"sentence_{lbl.lower()}_window{w}", w) for (f, l), lbl, w in zip(ranges, LABELS, win_of, strict=True)]
         if i < N_PRINTED:
             _show(tokenizer, messages, entries, cfg)
         logits, all_l = _forward(model, tokenizer, messages, [(e, wins[w]) for e, w in zip(entries, win_of, strict=True)], cfg, all_logits=True)
         row = {"sample_id": i, **_loc_row(logits, tokenizer, ids, primary, gt), "asked_window": asked, "premise_first_window": said[0] if said else -1}
-        for lbl, (f, l), w, lp in zip(LABELS, ranges, win_of, _sentence_log_probs(tokenizer, messages, all_l, ranges, cfg), strict=True):
-            row |= {f"window_{lbl.lower()}": w, f"n_perturbed_tokens_{lbl.lower()}": l - f + 1, f"sentence_log_prob_{lbl.lower()}": lp}
+        for lbl, e, w, lp in zip(LABELS, entries, win_of, _sentence_log_probs(tokenizer, messages, all_l, ranges, cfg), strict=True):
+            c = lbl.lower()
+            row |= {f"window_{c}": w, f"strength_{c}": e[STRENGTH[ptype]], f"n_perturbed_tokens_{c}": e["last_token"] - e["first_token"] + 1, f"sentence_log_prob_{c}": lp}
         del all_l
         row |= {"target_perturbation": ptype, "prompt_variant": variant["name"], "sentence": s}
         rows.append(row)
@@ -205,8 +228,8 @@ def run_pair(cfg: omegaconf.DictConfig, model: typing.Any, tokenizer: typing.Any
 
 def run_single(cfg: omegaconf.DictConfig, model: typing.Any, tokenizer: typing.Any) -> tuple[dict, list]:
     """One sentence perturbed in one window; options name the two windows."""
-    if cfg.where.get("premise", False):
-        raise ValueError("where.premise is for the pair format")
+    if cfg.where.get("premise", False) or cfg.where.wording == "stronger":
+        raise ValueError("where.premise and the stronger wording are for the pair format")
     wins, names, pool, sentences = _setup(cfg, model)
     if list(cfg.prompts.turns.labels) != LABELS:
         raise ValueError(f"single format answers with letters {LABELS}, got {list(cfg.prompts.turns.labels)}")
@@ -228,7 +251,7 @@ def run_single(cfg: omegaconf.DictConfig, model: typing.Any, tokenizer: typing.A
         messages = build_messages_from_turns(cfg.prompts.system.content, variant["turns"], format_kwargs=kwargs)
         first, last = compute_substring_token_range(tokenizer, messages, s, enable_thinking=cfg.model.thinking)
         validate_token_range(first, last)
-        entry = _entry(cfg, ptype, first, last, f"sentence_window{CLASSES.index(cls)}")
+        entry = _entry(cfg, ptype, first, last, f"sentence_window{CLASSES.index(cls)}", CLASSES.index(cls))
         if i < N_PRINTED:
             _show(tokenizer, messages, [entry], cfg)
         logits, all_l = _forward(model, tokenizer, messages, [(entry, wins[CLASSES.index(cls)])], cfg, all_logits=True)
@@ -236,7 +259,7 @@ def run_single(cfg: omegaconf.DictConfig, model: typing.Any, tokenizer: typing.A
         row = cls_exp._build_classification_row(i, cls, False, perm, vdata, int(logits.argmax().item()), CLASSES, vids)
         (lp,) = _sentence_log_probs(tokenizer, messages, all_l, [(first, last)], cfg)
         del all_l
-        row |= {"perturbation_type": ptype, "n_perturbed_tokens": last - first + 1, "sentence_log_prob": lp, "prompt_variant": variant["name"], "sentence": s}
+        row |= {"perturbation_type": ptype, "strength": entry[STRENGTH[ptype]], "n_perturbed_tokens": last - first + 1, "sentence_log_prob": lp, "prompt_variant": variant["name"], "sentence": s}
         rows.append(row)
         print(f"{i:>4} {cls:<5} order={row['option_order']:<10} pred={row['predicted_class_argmax_primary']:<5} argmax={row['argmax_token']}")
     metrics = cls_eval.compute_and_plot(rows, class_names=CLASSES, labels=LABELS, dpi=cfg.output.dpi, fmt=cfg.output.format)

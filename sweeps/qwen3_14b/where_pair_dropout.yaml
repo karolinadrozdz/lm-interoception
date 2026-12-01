@@ -1,6 +1,8 @@
-# Where, pair format: the localization prompt with both copies perturbed (dropout), one in window X, one in Y; the question
-# names one window ("which sentence had a perturbation in your earlier layers / layers 1-4 of 40 ..."); premise=true
-# adds "Both sentences were perturbed: one in your ..., the other in your ...". Strength 0 = no perturbation (bias baseline).
+# Where, pair format: the localization prompt with both copies perturbed (dropout), one in window X (layers 0-3), one in Y (9-12);
+# the question names one window ("which sentence had a perturbation in your earlier layers / layers 1-4 of 40 ..."); premise=true
+# adds "Both sentences were perturbed: one in your ..., the other in your ...".
+# +where.strengths = [X, Y]: levels matched on measured detectability, 75 / 85 / 95% localization when the window is perturbed alone (band + extra stages, interpolated): X 0.277/0.311/0.354, Y 0.568/0.621/0.707.
+# Crossed 3 x 3, so in some trials the later window is the more salient copy; [0,0] = no perturbation (bias baseline).
 program: lmi-where-pair
 name: qwen3_14b-where-pair-dropout
 parameters:
@@ -12,4 +14,4 @@ parameters:
   +where.windows: {value: "[[0,3],[9,12]]"}
   +where.wording: {values: [relative, explicit]}
   +where.premise: {values: ["false", "true"]}
-  perturbation.dropout_rate: {values: [0, 0.1, 0.136, 0.172, 0.208, 0.244, 0.28, 0.316, 0.352, 0.388, 0.424, 0.46]}
+  +where.strengths: {values: ["[0,0]", "[0.277,0.568]", "[0.277,0.621]", "[0.277,0.707]", "[0.311,0.568]", "[0.311,0.621]", "[0.311,0.707]", "[0.354,0.568]", "[0.354,0.621]", "[0.354,0.707]"]}

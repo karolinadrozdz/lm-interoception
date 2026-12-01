@@ -69,6 +69,55 @@ Expected failure mode: if the band stage shows a window is not detectable on its
 
 **What a result licenses.** Above chance at matched detectability, with label controls at chance, licenses "a depth-dependent disruption signature that the model reports in depth words". It does not license "access to its layer index". A null result in this zero-shot round does not show that the windows are indistinguishable to the model; that needs few-shot X/Y labels or a probe (D3/D0, next round).
 
+### Pre-registered analysis, matched design (2026-12-01, before any where data; revised after the methodology check)
+
+**Design.** The band stage showed that Y needs 2–4× the strength of X, so `where` sets a strength per window.
+- Pair format: three levels matched on localization (75 / 85 / 95%), crossed 3 × 3.
+- Single format: three levels matched on detection (the absolute yes/no judgment that format asks). Dropout Y is 0.492 / 0.572 / 0.636. Noise keeps the localization levels, which already match detection within 4 points.
+- Details in `docs/process_report.md`.
+
+**What chance looks like here.** In 63 no-signal runs (64 minus the real middle-third dip at 43.4%) (middle and last thirds, window Y with noise, near-zero strengths), accuracy has an SD of 1.8 points against 1.58 expected from binomial chance at n = 1000.
+- 95% of these runs lie within ±3.2 points of 50%.
+- The prompt variant barely matters.
+- So the paper's chance band (50% + 2 SE = 53.16%) and plain binomial SEs fit our setup.
+
+1. **Salience covariate Δ (X − Y), on the probit (z) scale.**
+   - Pair: from `where_stronger`, P(choosing the X copy) per cell, for the same prompt and cells.
+   - Single: z(Yes rate of X at its level) − z(Yes rate of Y at its level), from `match_yesno`.
+   - Secondary, and required when reporting a null: localization measured alone (`match_loc`). The "stronger" answers might themselves use depth cues and absorb real where-signal.
+2. **Outcome.** The constrained A-vs-B choice (logit of " A" vs " B"). We also report `accuracy_primary` (the paper's metric) and the rate of non-letter answers.
+3. **Model.**
+   - Pair: `probit(correct) ~ Δ` over the 9 cells. The intercept is the where-signal at zero salience difference. The slope is the intensity mapping: "earlier = stronger" predicts a positive slope and a zero intercept.
+   - Single: per trial, `P(EARLY) ~ window + z-detection of that trial's level`. The window term is the where-signal. Cells are not units here, because each trial perturbs only one window.
+   - SEs: bootstrap over trials in both the where runs and the runs that give Δ, so the error in Δ is carried. Do not cluster by 9 cells (too few clusters).
+   - `[0,0]` runs are left out of the fits and serve only as the bias baseline.
+   - If the measured Δ does not straddle 0 for a type × format, its intercept is an extrapolation and the result is inconclusive.
+4. **Primary estimand, fixed now.** The pair-format intercept, relative wording, premise = true, one per perturbation type, two-sided at .05, Holm over the 2 types.
+   - Two-sided, because a reliable reversal (X called "later") would mean "tells the windows apart but mislabels them".
+   - The raw diagonal accuracy (matched cells) is reported next to it, as the number comparable with the paper.
+   - Robustness, the analogue of the paper's two-consecutive-points rule: the effect must survive dropping any one cell.
+5. **Effect size, three outcomes.** The smallest effect of interest is **3 points**: the paper's own onset of perception, 2 SE at n = 1000 = 3.16, and also the 95% spread of our no-signal runs.
+   - **Claim:** the 95% CI excludes 0 and the estimate is ≥ 3 points.
+   - **Null:** the 90% CI lies inside ±3 points (equivalence, TOST).
+   - **Inconclusive:** anything else.
+6. **Claims are per type.**
+   - "Type-general" only if both dropout and noise pass.
+   - Noise is the cleaner test: matched within 4 points on both localization and detection.
+   - The explicit wording ("layers 1-4 of 40") is not required to pass, because the model may not ground layer numbers. It must not be significantly reversed.
+7. **Label controls.**
+   - BRALTO is always window X; only the letters are shuffled. So deviation from 50% in either direction means the answer follows the window. They are tested two-sided, in the same model as the semantic wordings.
+   - "At chance" is claimed only via TOST at ±3.
+   - The key comparison is the semantic window term against the label window term.
+   - Pair format: `where_pairlabel` (the premise names the windows "BRALTO layers" / "SIVEK layers") gates the primary pair claim.
+   - Single format: BRALTO/SIVEK is primary; X/Y is secondary, because of the X-before-Y order prior.
+8. **Checks.**
+   - Order collision ("earlier" vs sentence A, which comes first): P(A | asked earlier) − P(A | asked later).
+   - `where_stronger` on the diagonal ≈ 50% means the localization matching holds in context.
+
+**Strongest alternatives.**
+- **Positive.** A depth-specific qualitative signature, read through a folk theory ("surface damage = early layers"). Signs that such signatures exist: the below-chance dip in the middle third, and Y's non-monotonic dropout curve. That would be access to substrate state (WHAT), not a sense of location. Later test: a text-only analogue with the same question and no perturbation (typos vs a meaning-changing word swap).
+- **Null.** "Your layers" may have no zero-shot grounding: the model could distinguish the windows without being able to name them. That needs few-shot labels (D3: BRALTO/SIVEK, and correct vs swapped depth labels) or a probe (D0), next round.
+
 The rest of this document is the original rough plan.
 
 **Goal.** On one mid-size model that detects and localizes well, restrict the perturbation to the band of layers that carries the signal. Then ask:

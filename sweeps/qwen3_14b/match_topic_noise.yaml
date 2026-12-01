@@ -1,0 +1,12 @@
+# Stage match: the paper's comprehension controls (5 topic pairs; content accuracy >= 95% = intact) in window X at its
+# where-stage strengths (X 0.069/0.073/0.0785, Y 0.303/0.354/0.425). Window Y is already bracketed by the extra stage (intact at its top strengths).
+program: spe-localize
+name: qwen3_14b-match-topic-noise
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: match}
+  experiment.num_samples: {value: 1000}
+  perturbation.target_perturbation: {value: NOISE}
+  perturbation.same_sentence: {value: false}
+  prompts/turns: {values: [localization/control_topic_animals_cities, localization/control_topic_ocean_mountain, localization/control_topic_sports_music, localization/control_topic_weather_technology, localization/control_topic_gardening_vehicles]}
+  hydra_overrides: {values: ["perturbation.first_layer=0 perturbation.last_layer=3 perturbation.noise_std=0.069", "perturbation.first_layer=0 perturbation.last_layer=3 perturbation.noise_std=0.073", "perturbation.first_layer=0 perturbation.last_layer=3 perturbation.noise_std=0.0785"]}

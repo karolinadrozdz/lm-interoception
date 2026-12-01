@@ -52,6 +52,18 @@ def test_forward_perturbs_each_range_in_its_window_only(monkeypatch, wins):
     assert not any(layer.self_attn._forward_hooks or layer.mlp._forward_hooks for layer in model.model.layers)
 
 
+def test_per_window_strengths():
+    cfg = OmegaConf.create({"perturbation": {"dropout_rate": 0.1, "noise_std": 0.05}, "where": {"strengths": [0.2, 0.5]}})
+    assert [where._entry(cfg, "DROPOUT", 1, 2, "", w)["dropout_rate"] for w in (0, 1)] == [0.2, 0.5]
+    assert [where._entry(cfg, "NOISE", 1, 2, "", w)["noise_std"] for w in (0, 1)] == [0.2, 0.5]
+    assert where._entry(cfg, "NOISE", 1, 2, "", 1)["dropout_rate"] == 0.1  # the inactive type is untouched
+    cfg.where.strengths = None  # absent: both windows at the perturbation's own strength
+    assert [where._entry(cfg, "DROPOUT", 1, 2, "", w)["dropout_rate"] for w in (0, 1)] == [0.1, 0.1]
+    for bad in ([0.2], [0.2, -0.1]):
+        with pytest.raises(ValueError):
+            where._windows(OmegaConf.create({"where": {"windows": [[0, 3], [9, 12]], "strengths": bad}}), 40)
+
+
 def test_windows_and_wordings():
     cfg = OmegaConf.create({"where": {"windows": [[0, 3], [9, 12]], "wording": "explicit"}})
     wins = where._windows(cfg, 40)

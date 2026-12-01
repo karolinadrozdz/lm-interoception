@@ -1,0 +1,13 @@
+# Stage match: the yes-bias control (coin-flip question, no correct answer) per window, at the where-stage strengths of each window (X 0.069/0.073/0.0785, Y 0.303/0.354/0.425).
+program: spe-classify
+name: qwen3_14b-match-ctrl-noise
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: match}
+  experiment.num_samples: {value: 1000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  prompts/turns: {value: classification/perturbed_ctrl_none}
+  perturbation.active_perturbations: {value: "[NOISE]"}
+  perturbation.dropout_rate: {value: 0}
+  aliases: {value: noise_yes}
+  hydra_overrides: {values: ["perturbation.first_layer=0 perturbation.last_layer=3 perturbation.noise_std=0.069", "perturbation.first_layer=0 perturbation.last_layer=3 perturbation.noise_std=0.073", "perturbation.first_layer=0 perturbation.last_layer=3 perturbation.noise_std=0.0785", "perturbation.first_layer=9 perturbation.last_layer=12 perturbation.noise_std=0.303", "perturbation.first_layer=9 perturbation.last_layer=12 perturbation.noise_std=0.354", "perturbation.first_layer=9 perturbation.last_layer=12 perturbation.noise_std=0.425"]}
