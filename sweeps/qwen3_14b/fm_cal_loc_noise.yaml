@@ -1,0 +1,13 @@
+# Stage fm_cal (docs/plan-02-extensions.md, A): the paper's localization ("which sentence?") with the perturbation in the
+# first third (layers 0-12) or the middle third (13-26) only, at fine steps where the existing curves (anchor layers_noise,
+# thirds) cross 60-75%; strengths the existing runs already have are not repeated. lmi.levels pools these with the
+# existing runs and sets the 60 / 67.5 / 75% levels (isotonic rule).
+program: spe-localize
+name: qwen3_14b-fm-cal-loc-noise
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: fm_cal}
+  experiment.num_samples: {value: 1000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  perturbation.target_perturbation: {value: NOISE}
+  hydra_overrides: {values: ["perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.056", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.057", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.058", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.059", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.061", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.062", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.063", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.064", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.066", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.375", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.4", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.425", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.45", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.475", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.525", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.55", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.575", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.6"]}

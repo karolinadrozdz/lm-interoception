@@ -23,10 +23,11 @@ import time
 import traceback
 
 import hydra
+import numpy as np
 import omegaconf
 import pandas as pd
 
-from lmi import PAPER_REPO, ROOT, grid, norms, where
+from lmi import PAPER_REPO, ROOT, grid, icl, norms, probe, where
 from spe import experiment_setup, model_utils
 from spe.experiments import classification, localization
 
@@ -35,6 +36,8 @@ RUNNERS = {
     "spe-classify": classification.run_classification,
     "lmi-where-pair": where.run_pair,
     "lmi-where-single": where.run_single,
+    "lmi-where-icl": icl.run,
+    "lmi-where-probe": probe.run,  # (metrics, rows, arrays, later): arrays -> <seed>.npz; later() -> more metrics
     "lmi-norms": norms.run,
 }
 
@@ -134,13 +137,16 @@ def main() -> None:
             try:
                 with open(dest.with_suffix(".log"), "w", encoding="utf-8") as log, contextlib.redirect_stdout(log):
                     print(omegaconf.OmegaConf.to_yaml(cfg))
-                    metrics, rows = RUNNERS[job.program](cfg, model, tok)
+                    metrics, rows, *extra = RUNNERS[job.program](cfg, model, tok)
             except Exception:
                 dest.with_suffix(".err").write_text(traceback.format_exc())
                 failed += 1
                 print(f"{tag} FAILED, see {dest.with_suffix('.err')}")
                 continue
+            arrays, later = (list(extra) + [None, None])[:2]
             pd.DataFrame(rows).to_parquet(dest.with_suffix(".parquet"))
+            if arrays:
+                np.savez(dest.with_suffix(".npz"), **arrays)
             record = {
                 "stage": job.stage, "sweep": job.sweep, "program": job.program, "overrides": job.overrides,
                 "seed": cfg.experiment.seed, "seconds": round(time.time() - t0, 1), "smoke": a.smoke,
@@ -148,6 +154,17 @@ def main() -> None:
                 "runtime": runtime,
             }
             dest.with_suffix(".json").write_text(json.dumps(record, indent=1, default=_json))
+            if later is not None:  # secondary analyses, after the run's files are safe; the json is then rewritten
+                with open(dest.with_suffix(".log"), "a", encoding="utf-8") as log, contextlib.redirect_stdout(log):
+                    try:
+                        metrics |= later()
+                    except Exception:
+                        metrics["later_error"] = traceback.format_exc()
+                        print(metrics["later_error"])
+                record["seconds_later"] = round(time.time() - t0 - record["seconds"], 1)
+                tmp = dest.parent / f"{dest.name}.json.tmp"
+                tmp.write_text(json.dumps(record, indent=1, default=_json))
+                tmp.replace(dest.with_suffix(".json"))
             dest.with_suffix(".err").unlink(missing_ok=True)  # from an earlier failed attempt
             done += 1
             print(f"{tag} acc_primary={metrics.get('accuracy_primary', float('nan')):.3f} ({record['seconds']}s)")

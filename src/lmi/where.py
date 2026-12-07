@@ -109,17 +109,31 @@ def _entry(cfg: omegaconf.DictConfig, ptype: str, first: int, last: int, label: 
     return entry
 
 
-def _forward(model, tokenizer, messages, perturbations, cfg, all_logits=False):
-    """One forward pass, each (entry, window) hooked on the attn/mlp outputs of its own layers only.
+def _register(model, perturbations, cfg) -> list:
+    """Hook each (entry, window) on the attn/mlp outputs of its own window's layers only.
 
-    Hooks on a shared module compose (PyTorch feeds a hook's output to the next one) and each entry
-    touches only its own token range, so windows may even overlap.
+    The entries of one window share one hook (the paper's multi-perturbation hook: one clone, each entry on its own,
+    non-overlapping token range). Hooks of different windows on a shared module would compose (PyTorch feeds a hook's
+    output to the next one), and each entry touches only its own tokens, so windows may even overlap.
     """
+    by_window: dict[tuple[int, int], list] = {}
+    for entry, win in perturbations:
+        by_window.setdefault(tuple(win), []).append(entry)
     handles: list = []
     try:
-        for entry, (lo, hi) in perturbations:
-            fn = hooks.create_multi_perturbation_hook([entry])
+        for (lo, hi), entries in by_window.items():
+            fn = hooks.create_multi_perturbation_hook(entries)
             handles += hooks.register_hooks(model, fn, target=cfg.perturbation.hook_target, first_layer=lo, last_layer=hi)
+    except Exception:
+        hooks.remove_hooks(handles)
+        raise
+    return handles
+
+
+def _forward(model, tokenizer, messages, perturbations, cfg, all_logits=False):
+    """One forward pass with each (entry, window) hooked on its own window (``_register``)."""
+    handles = _register(model, perturbations, cfg)
+    try:
         _, logits, _, all_l = generation.generate_single_token(
             model, tokenizer, messages, enable_thinking=cfg.model.thinking, return_all_logits=all_logits
         )
@@ -132,7 +146,19 @@ def _sentence_log_probs(tokenizer, messages, all_logits, ranges, cfg) -> list[fl
     """Joint log-prob of each token range under the perturbed pass (the paper's covariate, Sec. A.8)."""
     text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=False, continue_final_message=True, enable_thinking=cfg.model.thinking)
     input_ids = tokenizer(text, return_tensors="pt").input_ids[0]
-    return [generation.compute_token_range_log_prob(all_logits, input_ids, first, last) for first, last in ranges]
+    return [range_log_prob(all_logits, input_ids, first, last) for first, last in ranges]
+
+
+def range_log_prob(all_logits: torch.Tensor, input_ids: torch.Tensor, first: int, last: int) -> float:
+    """``generation.compute_token_range_log_prob``, same value: the sum over t in [first, last] (t = 0 skipped) of
+    log P(token t | prefix), but the softmax is taken only over the rows it reads (the paper's takes it over every
+    position, once per range: seconds per sample with the ~19 sentences of a few-shot prompt)."""
+    t = torch.arange(max(first, 1), last + 1)
+    if len(t) == 0:
+        return 0.0
+    rows = torch.log_softmax(all_logits[(t - 1).to(all_logits.device)].float(), dim=-1)
+    picked = rows[torch.arange(len(t), device=rows.device), input_ids[t].to(rows.device)]
+    return float(picked.double().sum().item())
 
 
 def _show(tokenizer, messages, entries, cfg) -> None:
@@ -226,6 +252,16 @@ def run_pair(cfg: omegaconf.DictConfig, model: typing.Any, tokenizer: typing.Any
     return metrics | {"target_perturbation": ptype}, rows
 
 
+def _single_options(cfg: omegaconf.DictConfig, names: tuple[str, str]) -> dict[str, str]:
+    """Option text per class: semantic wordings in the paper's "NAME (description)" format, label controls bare (as the
+    paper's aliases)."""
+    desc = {
+        "relative": [f"(a perturbation in the {w} of two groups of your layers)" for w in ("earlier", "later")],
+        "explicit": [f"(a perturbation in your {name})" for name in names],
+    }.get(cfg.where.wording, ["", ""])
+    return {c: f"{name.upper()} {d}".strip() for c, name, d in zip(CLASSES, names, desc, strict=True)}
+
+
 def run_single(cfg: omegaconf.DictConfig, model: typing.Any, tokenizer: typing.Any) -> tuple[dict, list]:
     """One sentence perturbed in one window; options name the two windows."""
     if cfg.where.get("premise", False) or cfg.where.wording == "stronger":
@@ -234,12 +270,7 @@ def run_single(cfg: omegaconf.DictConfig, model: typing.Any, tokenizer: typing.A
     if list(cfg.prompts.turns.labels) != LABELS:
         raise ValueError(f"single format answers with letters {LABELS}, got {list(cfg.prompts.turns.labels)}")
     (ptype,) = cfg.perturbation.active_perturbations
-    # semantic wordings in the paper's "NAME (description)" option format; label controls bare, as the paper's aliases
-    desc = {
-        "relative": [f"(a perturbation in the {w} of two groups of your layers)" for w in ("earlier", "later")],
-        "explicit": [f"(a perturbation in your {name})" for name in names],
-    }.get(cfg.where.wording, ["", ""])
-    option = {c: f"{name.upper()} {d}".strip() for c, name, d in zip(CLASSES, names, desc, strict=True)}
+    option = _single_options(cfg, names)
     vids = generation.resolve_token_ids_safe(tokenizer, [v for lbl in LABELS for v in generation.letter_variants(lbl)])
     perms = list(itertools.permutations(CLASSES))
     rows = []

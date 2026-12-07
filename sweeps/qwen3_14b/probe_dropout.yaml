@@ -1,0 +1,16 @@
+# Stage probe (docs/plan-02-extensions.md, B): the round-1 single format (relative wording) with a clean twin
+# per trial; hidden states of every layer stored, linear probes fitted at the end (src/lmi/probe.py).
+# +where.levels = [X, Y]: the round-1 single-format levels, matched on single-sentence detection (the yes/no question; match_yesno): X [0.277,0.311,0.354], Y [0.492,0.572,0.636].
+program: lmi-where-probe
+name: qwen3_14b-probe-dropout
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: probe}
+  experiment.num_samples: {value: 3000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  prompts/turns: {value: classification/main}
+  perturbation.active_perturbations: {value: "[DROPOUT]"}
+  perturbation.noise_std: {value: 0}
+  +where.windows: {value: "[[0,3],[9,12]]"}
+  +where.wording: {value: relative}
+  +where.levels: {value: "[[0.277,0.311,0.354],[0.492,0.572,0.636]]"}

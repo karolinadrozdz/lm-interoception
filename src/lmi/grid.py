@@ -22,6 +22,8 @@ CONFIG = {
     "spe-classify": "classification",
     "lmi-where-pair": "localization",
     "lmi-where-single": "classification",
+    "lmi-where-icl": "icl",
+    "lmi-where-probe": "classification",
     "lmi-norms": "localization",
 }
 

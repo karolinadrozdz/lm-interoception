@@ -21,10 +21,15 @@ src/lmi/            our code; the authors' package `spe` is imported as a librar
   where.py          the new 'where' question: pair (localization prompt) and single (zero-shot prompt)
   run.py            runs a shard of jobs on one GPU, loads the model once, writes json/parquet/log per run
   summarize.py      results -> summary.csv, accuracy tables, Table 1 reproduction check
+  analyze.py        the pre-registered where analysis (docs/plan-01-one-band-where.md), match checks, thirds thresholds
+  figures.py        the round-1 figures of docs/round1_results.md (docs/figures/round1/)
+  levels.py         round 2: first/middle-third level rule (fm_cal -> fm_levels.yaml) and the round-2 sweep files
+  probe.py          round 2, B: hidden states with a clean twin per trial (job) + pre-registered probe analysis (offline)
+  icl.py            round 2, C: the paper's few-shot run with the windows as classes + its pre-registered analysis
 sweeps/manifest.yaml  stages -> sweep files ("paper:" = the authors' files, run unchanged)
 sweeps/qwen3_14b/     our sweeps (window runs of the paper's questions, and the where question)
 athena/             Cyfronet Athena: env.sh (edit), setup.sh, submit.sh, run.sbatch
-tests/              CPU tests (hook placement per window)
+tests/              CPU tests (hook placement per window, analysis rules, round-2 probes/levels/few-shot)
 docs/               paper reference notes, plans
 external/           the authors' repo at commit ad7ce52 (gitignored; setup.sh clones it)
 ```
@@ -101,6 +106,20 @@ On Athena:
 
    ```bash
    $PYTHON -m lmi.summarize $RESULTS_DIR  # tables + Table 1 lower-bound check
+   $PYTHON -m lmi.analyze $RESULTS_DIR    # pre-registered where analysis (~6 min, CPU; run it locally, not on Athena)
+   $PYTHON -m lmi.figures $RESULTS_DIR docs/figures/round1   # figures of docs/round1_results.md (after analyze)
+   ```
+
+   Results so far: `docs/round1_results.md` (short, with figures), `docs/process_report.md` (full log).
+
+5. Round 2 (`docs/plan-02-extensions.md`; all analyses local, CPU):
+
+   ```bash
+   $PYTHON -m lmi.levels $RESULTS_DIR             # A: after fm_cal -> fm_levels.yaml + fm_match/fm_where sweeps (commit them)
+   $PYTHON -m lmi.analyze $RESULTS_DIR fm-gate    # A: after fm_match; submit fm_where only if it passes
+   $PYTHON -m lmi.analyze $RESULTS_DIR fm         # A: the where analysis on the first vs middle third
+   $PYTHON -m lmi.probe $RESULTS_DIR              # B: B1 / B2 from the probe runs' .npz
+   $PYTHON -m lmi.icl $RESULTS_DIR                # C: C1 / C2 / positive controls
    ```
 
 Each run writes `<results>/<stage>/<sweep>/<seed>.json` (config, metrics, timing), `.parquet` (one row per sample) and `.log` (prompts, token maps, per-sample answers, the paper's metric summary).

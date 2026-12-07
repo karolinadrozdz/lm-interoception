@@ -1,0 +1,22 @@
+# Stage icl (docs/plan-02-extensions.md, C): the paper's few-shot run (spe-icl, icl/main_zs, Sec. 7) with
+# the two windows as the classes (src/lmi/icl.py); one type per run (DROPOUT). Labels: relative (EARLIER / LATER
+# LAYERS with descriptions) or nonsense (BRALTO = X, SIVEK = Y, bare); swap_labels teaches the other window.
+# k = 1, 3, 5, the matched diagonal. +where.strengths = [X, Y]: the round-1 single-format levels, matched on single-sentence detection (the yes/no question; match_yesno): X [0.277,0.311,0.354], Y [0.492,0.572,0.636].
+program: lmi-where-icl
+name: qwen3_14b-icl-curve-dropout
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: icl}
+  experiment.num_samples: {value: 1000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  prompts/turns: {value: icl/main_zs}
+  prompts/system: {value: empty}
+  prompts.turns.same_sentence: {value: false}
+  prompts.turns.same_pair_sentence: {value: true}
+  prompts.turns.swap_labels: {values: [false, true]}
+  aliases: {value: none}
+  +where.type: {value: DROPOUT}
+  +where.windows: {value: "[[0,3],[9,12]]"}
+  +where.wording: {values: [relative, nonsense]}
+  prompts.turns.num_pairs: {values: [1, 3, 5]}
+  +where.strengths: {values: ["[0.277,0.492]", "[0.311,0.572]", "[0.354,0.636]"]}

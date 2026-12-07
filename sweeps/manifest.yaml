@@ -57,3 +57,34 @@ thirds:  # optional: Fig. 27's middle and last thirds above the Table 1 range, w
   - sweeps/qwen3_14b/thirds_loc_noise.yaml
   - sweeps/qwen3_14b/thirds_topic_dropout.yaml
   - sweeps/qwen3_14b/thirds_topic_noise.yaml
+
+# ---- round 2 (docs/plan-02-extensions.md) ----------------------------------------------------------------------------
+fm_cal:  # A: first (0-12) vs middle (13-26) third; localization where the thirds cross 60-75%. Then, locally:
+         # python -m lmi.levels <results>  -> sweeps/qwen3_14b/fm_levels.yaml and the fm_match / fm_where / fm_probe / fm_icl sweeps
+  - sweeps/qwen3_14b/fm_cal_loc_dropout.yaml
+  - sweeps/qwen3_14b/fm_cal_loc_noise.yaml
+
+fm_match:  # A: "which sentence?" per third at the exact levels, comprehension in both thirds, and the salience covariate
+           # (stronger); then, locally, the gate: python -m lmi.analyze <results> fm-gate (Delta straddles 0, match, comprehension)
+  - sweeps/qwen3_14b/fm_match_loc_dropout.yaml
+  - sweeps/qwen3_14b/fm_match_loc_noise.yaml
+  - sweeps/qwen3_14b/fm_match_topic_dropout.yaml
+  - sweeps/qwen3_14b/fm_match_topic_noise.yaml
+  - sweeps/qwen3_14b/fm_where_stronger_dropout.yaml
+  - sweeps/qwen3_14b/fm_where_stronger_noise.yaml
+
+fm_where:  # A: the round-1 where design (pair, pairlabel) on the first vs middle third; only after the gate
+  - sweeps/qwen3_14b/fm_where_pair_dropout.yaml
+  - sweeps/qwen3_14b/fm_where_pair_noise.yaml
+  - sweeps/qwen3_14b/fm_where_pairlabel_dropout.yaml
+  - sweeps/qwen3_14b/fm_where_pairlabel_noise.yaml
+
+probe:  # B: linear probes on the hidden states, X vs Y (round-1 single-format levels); src/lmi/probe.py
+  - sweeps/qwen3_14b/probe_dropout.yaml
+  - sweeps/qwen3_14b/probe_noise.yaml
+
+icl:  # C: the paper's few-shot run with the windows as classes, X vs Y; src/lmi/icl.py
+  - sweeps/qwen3_14b/icl_main_dropout.yaml
+  - sweeps/qwen3_14b/icl_main_noise.yaml
+  - sweeps/qwen3_14b/icl_curve_dropout.yaml
+  - sweeps/qwen3_14b/icl_curve_noise.yaml

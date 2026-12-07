@@ -1,0 +1,13 @@
+# Stage fm_cal (docs/plan-02-extensions.md, A): the paper's localization ("which sentence?") with the perturbation in the
+# first third (layers 0-12) or the middle third (13-26) only, at fine steps where the existing curves (anchor layers_dropout,
+# thirds) cross 60-75%; strengths the existing runs already have are not repeated. lmi.levels pools these with the
+# existing runs and sets the 60 / 67.5 / 75% levels (isotonic rule).
+program: spe-localize
+name: qwen3_14b-fm-cal-loc-dropout
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: fm_cal}
+  experiment.num_samples: {value: 1000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  perturbation.target_perturbation: {value: DROPOUT}
+  hydra_overrides: {values: ["perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.145", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.155", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.165", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.175", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.185", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.195", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.205", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.215", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.52", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.53", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.54", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.56", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.57", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.58", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.59", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.61", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.62", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.64", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.66", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.68", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.72", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.74"]}
