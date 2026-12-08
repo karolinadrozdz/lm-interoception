@@ -1,0 +1,10 @@
+# Stage fm_match: "which sentence?" per window at the exact where strengths (matched on localization (60 / 67.5 / 75% when the third is perturbed alone; src/lmi/levels.py): F [0.0591,0.0618,0.0641], M [0.4315,0.4732,0.5162]): the salience covariate.
+program: spe-localize
+name: qwen3_14b-fm-match-loc-noise
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: fm_match}
+  experiment.num_samples: {value: 1000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  perturbation.target_perturbation: {value: NOISE}
+  hydra_overrides: {values: ["perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.0591", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.0618", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.noise_std=0.0641", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.4315", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.4732", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.noise_std=0.5162"]}

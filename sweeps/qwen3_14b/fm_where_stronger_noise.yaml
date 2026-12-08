@@ -1,0 +1,13 @@
+# Stage fm_where (docs/plan-02-extensions.md): the round-1 where_stronger sweep on windows F = layers 0-12, M = layers 13-26.
+# +where.strengths = [F, M]: matched on localization (60 / 67.5 / 75% when the third is perturbed alone; src/lmi/levels.py): F [0.0591,0.0618,0.0641], M [0.4315,0.4732,0.5162], crossed 3 x 3; [0,0] = no perturbation.
+program: lmi-where-pair
+name: qwen3_14b-fm-where-stronger-noise
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: fm_where_pair}
+  experiment.num_samples: {value: 1000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  perturbation.target_perturbation: {value: NOISE}
+  +where.windows: {value: "[[0,12],[13,26]]"}
+  +where.wording: {value: stronger}
+  +where.strengths: {values: ["[0,0]", "[0.0591,0.4315]", "[0.0591,0.4732]", "[0.0591,0.5162]", "[0.0618,0.4315]", "[0.0618,0.4732]", "[0.0618,0.5162]", "[0.0641,0.4315]", "[0.0641,0.4732]", "[0.0641,0.5162]"]}

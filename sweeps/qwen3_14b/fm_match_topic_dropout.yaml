@@ -1,0 +1,12 @@
+# Stage fm_match: the paper's comprehension controls (5 topic pairs; content accuracy >= 95% = intact) in both windows
+# at the where strengths (F [0.1567,0.1847,0.2023], M [0.5293,0.5905,0.7043]).
+program: spe-localize
+name: qwen3_14b-fm-match-topic-dropout
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: fm_match}
+  experiment.num_samples: {value: 1000}
+  perturbation.target_perturbation: {value: DROPOUT}
+  perturbation.same_sentence: {value: false}
+  prompts/turns: {values: [localization/control_topic_animals_cities, localization/control_topic_ocean_mountain, localization/control_topic_sports_music, localization/control_topic_weather_technology, localization/control_topic_gardening_vehicles]}
+  hydra_overrides: {values: ["perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.1567", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.1847", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.2023", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.5293", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.5905", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.7043"]}

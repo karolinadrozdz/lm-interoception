@@ -238,7 +238,7 @@ The levels are 75 / 85 / 95%, not the 75 / 90 / 97% proposed earlier. That keeps
    - the last third is nearly blind even at 80× the paper's noise;
    - the depth penalty grows with depth, beyond what activation size explains.
 
-## Round 2: three extensions, built 2026-12-07 (not yet run)
+## Round 2: three extensions, built 2026-12-07
 
 Design: `docs/plan-02-extensions.md`, in the user's order: **A** first third vs middle third, **B** probe, **C** few-shot. Built with tests (25 pass), then reviewed by three independent agents, one per extension, each given the paper's code and the design but not my conclusions.
 
@@ -268,10 +268,45 @@ Design: `docs/plan-02-extensions.md`, in the user's order: **A** first third vs 
 
 **To run** (commands in chat): `fm_cal`, `probe` and `icl` together. Then, locally, `lmi.levels`; then `fm_match`; then the gate; then `fm_where`.
 
+## Round 2 results, 2026-12-08 (B and C; A calibrated)
+
+Write-up: `docs/round2_results.md`; figures `docs/figures/round2/` (`python -m lmi.figures2`).
+
+**Runs.**
+- Athena job 3619016: `fm_cal`, `probe` and `icl`, 194 runs.
+- All complete, from commit `0a7b7dd` with a clean tree.
+- Run times: about 1 min per calibration run, 3.5 min per few-shot run, 9 min per probe run including the layer curves.
+
+**Analyses.**
+- `python -m lmi.levels results/lmi-results` wrote `sweeps/qwen3_14b/fm_levels.yaml` and the `fm_match` / `fm_where` sweeps.
+- `python -m lmi.probe results/lmi-results` → `probe_analysis.csv` (about 25 min on the laptop CPU).
+- `python -m lmi.icl results/lmi-results` → `icl_analysis.csv`.
+
+**Results.**
+- **B:** the window is decodable at the answer at 96.3 / 98.9%. The intensity comparator gets 65.3 / 62.7%; the model's own answer 48.2 / 51.0%. B1 and B2 are CLAIM for both types.
+- **C1 (arbitrary names at equal noticeability):** dropout +1.0, null; noise +2.5, inconclusive.
+- **C2 (depth words, correct − swapped):** dropout +4.75, noise +6.0, CLAIM for both.
+- **A levels:** F dropout .1567 / .1847 / .2023, M dropout .5293 / .5905 / .7043; F noise .0591 / .0618 / .0641, M noise .4315 / .4732 / .5162.
+
+**Reviews after the data** (code, consistency, statistics; all three independent):
+- **Code:** everything recomputed from the raw files matches.
+  - Fixed: the probe analysis failed silently, rather than loudly, when the layer cutoff key was missing.
+  - Not done: the levels fallback to 60 / 65 / 70 is not implemented (the code stops instead; it was not needed), and non-letter rates appear only in the write-up.
+- **Consistency:**
+  - The probe runs' zero-shot answers reproduce round 1.
+  - A probe on the clean twins is at 50–51%: no leak.
+  - Cross-level transfer reaches 77–79%: not intensity.
+  - The probe result is expected for any perturbation fingerprint, so it is worded as "the null is not for lack of information".
+  - Noise C2 is not robust to the model's form.
+- **Statistics:**
+  - The pre-registered few-shot probit misfits (deviance / df 1.6–4.9), because learning follows X's strength and the overall level. Added, labelled post hoc: deviance / df, a corrected model (+ signed Δ, + level; fits at 0.5–0.9) and the pooled matched diagonal. The decisions are unchanged.
+  - The "local" cell is a near-tie among the three matched cells.
+  - **Gate amended before any `fm_match` data.** |difference| ≤ 3 on one run per third would fail a perfect match 62% of the time. It now fails only if the 90% CI of the difference lies beyond ±3. Tested (`tests/test_analyze.py::test_gate_fm`).
+
 ## Next actions
 
-1. Submit `fm_cal probe icl` (196 runs), download, run `lmi.levels` and commit the generated sweeps.
-2. Submit `fm_match`, run the gate, then submit `fm_where`.
-3. Analyses: `lmi.probe`, `lmi.icl`, `lmi.analyze … fm`.
+1. Commit the round-2 results docs, the figures, `fm_levels.yaml` and the generated `fm_*` sweeps, plus the code changes (gate, few-shot fit diagnostics, figures2).
+2. Submit `fm_match` (92 runs), run `python -m lmi.analyze results/lmi-results fm-gate`, then submit `fm_where` (100 runs).
+3. Decide on the follow-ups in `docs/round2_results.md`: the dropout-vs-noise selectivity control, and the depth-word test with Y matched on internal intensity.
 
 Setup note: on Athena the model is in `$SCRATCH/hf`, because the group folder is full, and the results are in `$HOME/lmi-results`. Local copy: `results/lmi-results/` (gitignored).

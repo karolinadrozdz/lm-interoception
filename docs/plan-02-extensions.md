@@ -82,7 +82,7 @@ The same triple is used for both types, as in round 1. Comprehension in the midd
   - localization at the 6 chosen strengths: the measured match and the secondary Δ;
   - comprehension in both thirds (the paper's 5 topic pairs);
   - `fm_where_stronger` (the Δ covariate), 3 × 3 + [0,0].
-- **Gate, checked before `fm_where` is submitted** (`python -m lmi.analyze <results> fm-gate`): per type, Δ straddles 0, the two thirds' measured localization at each level is within 3 points, and comprehension is ≥ 95%. Pre-registered fallback if Δ does not straddle 0: for noise, re-level to 60 / 72.5 / 85 (both thirds reach 85%) and re-run `fm_match`. For dropout no wider range exists, so the type's pair runs are reported as descriptive only.
+- **Gate, checked before `fm_where` is submitted** (`python -m lmi.analyze <results> fm-gate`): per type, Δ straddles 0, the two thirds' measured localization at each level is not shown to differ by more than 3 points (the gate fails only if the 90% CI of the difference lies beyond ±3), and comprehension is ≥ 95%. *Amended 2026-12-08, after the calibration and before any `fm_match` data:* the original rule, |difference| ≤ 3 on one 1000-trial run per third (SE of the difference ≈ 2 points), would fail a perfect match 62% of the time over the 6 checks (statistics review). The primary analysis adjusts for Δ, so a mismatch within the noise does not bias it. Pre-registered fallback if Δ does not straddle 0: for noise, re-level to 60 / 72.5 / 85 (both thirds reach 85%) and re-run `fm_match`. For dropout no wider range exists, so the type's pair runs are reported as descriptive only.
 - `fm_where` (100 runs): the round-1 pair runs with F/M windows and levels, crossed 3 × 3 plus [0,0]:
   - relative ± premise;
   - explicit ± premise;
@@ -205,6 +205,7 @@ The paper's maximum is k = 9, and its accuracy rises with k.
   - the learning curve and the raw diagonal T (descriptive);
   - the [0,0] cell (no perturbation): label bias.
 - The straddle rule and the drop-one-cell robustness apply as in round 1.
+- *Added after the data (post hoc, labelled as such in `icl_analysis.csv`; the decisions above are unchanged):* goodness of fit (deviance / df) of the probit; a corrected model with a signed-Δ and a mean-level term (the pre-registered one misfits: learning follows X's strength and the overall level, not |Δ| only); and C1 / C2 pooled over the three matched cells (the "local" cell is a near-tie among them).
 - Code: `python -m lmi.icl results/lmi-results` → `icl_analysis.csv`. The logged config keeps the paper's class names (DROPOUT / NOISE; the variants are validated against them); the effective classes and aliases are in each run's metrics.
 
 ## Stages and order of submission
@@ -214,7 +215,7 @@ The paper's maximum is k = 9, and its accuracy rises with k.
 | `fm_cal` | 40 | – | `spe-localize` (the paper's runner) |
 | (local) `python -m lmi.levels results/lmi-results` | – | `fm_cal` downloaded | writes `fm_levels.yaml` + the `fm_*` sweeps |
 | `fm_match` | ≈ 92 | levels | `spe-localize`, `lmi-where-pair` (stronger) |
-| (local) `python -m lmi.analyze results/lmi-results fm-gate` | – | `fm_match` downloaded | Δ straddles 0, match, comprehension |
+| (local) `python -m lmi.analyze results/lmi-results fm-gate` | – | `fm_match` downloaded | Δ straddles 0, no significant mismatch > 3 points, comprehension |
 | `fm_where` | 100 | the gate | `lmi-where-pair` |
 | `probe` (X/Y) | 2 | – | `lmi-where-probe` |
 | `icl` (X/Y) | 152 | – | `lmi-where-icl` |

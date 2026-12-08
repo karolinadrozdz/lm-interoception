@@ -144,7 +144,11 @@ def run(cfg: omegaconf.DictConfig, model: typing.Any, tokenizer: typing.Any) -> 
 
 ESTIMATES = ["C1 learnability (nonsense a)", "C2 semantic fit (relative b)", "positive control (nonsense g)",
              "positive control (relative g)", "nonsense b (label prior)", "relative a", "nonsense d", "relative d",
-             "C1 with |Delta|^2", "C2 with |Delta|^2", "C1 local (smallest |Delta| cell)", "C2 local (smallest |Delta| cell)"]
+             "C1 with |Delta|^2", "C2 with |Delta|^2", "C1 local (smallest |Delta| cell)", "C2 local (smallest |Delta| cell)",
+             # post hoc (statistics review after the data): the model above misfits (learning follows the sign of Delta
+             # and the overall level, not |Delta| only), and the local cell is a near-tie among the 3 matched cells
+             "C1 corrected model (post hoc: + Delta, + level)", "C2 corrected model (post hoc: + Delta, + level)",
+             "C1 pooled matched diagonal (post hoc)", "C2 pooled matched diagonal (post hoc)"]
 SLOPES = {"positive control (nonsense g)", "positive control (relative g)", "nonsense d", "relative d"}  # probit slopes
 
 
@@ -186,14 +190,14 @@ def report(root) -> None:
     estimate is uninformative (the examples taught nothing, not even intensity)."""
     import numpy as np
     import pandas as pd
-    from scipy import stats
+    from scipy import special, stats
 
     from lmi import analyze
 
     rng = np.random.default_rng(0)
     phi = stats.norm.cdf
     pd.set_option("display.width", 250, "display.max_columns", None, "display.float_format", "{:.4g}".format)
-    out, curves = [], []
+    out, curves, fits = [], [], []
     for ptype in analyze.TYPES:
         xs, ys = analyze.LEVELS[ptype][0], analyze.LEVELS[ptype][2]  # the single-format levels of the sweeps
         runs = _icl_runs(root, ptype)
@@ -215,24 +219,33 @@ def report(root) -> None:
 
         j0 = int(np.argmin(np.abs(delta(counts))))  # the best-matched cell, fixed at the data
 
-        def fit(c, wording, keep, quad=False):
-            dl = delta(c)[keep]
+        def design(c, wording, keep, quad=False, extra=False):
+            dl, lev = delta(c)[keep], ((ix + iy) / 2.0 - 1)[keep]  # lev: the cell's mean level, 0 = the middle one
             k = np.r_[c[(wording, 1)][0][keep], c[(wording, -1)][0][keep]]
             n = np.r_[c[(wording, 1)][1][keep], c[(wording, -1)][1][keep]]
             mm, dd = np.r_[np.ones(len(dl)), -np.ones(len(dl))], np.r_[dl, dl]
-            cols = [np.ones(len(mm)), mm, np.abs(dd), mm * dd] + ([dd**2] if quad else [])
-            return analyze._probit(np.column_stack(cols), k, n)
+            cols = [np.ones(len(mm)), mm, np.abs(dd), mm * dd] + ([dd**2] if quad else []) + ([dd, np.r_[lev, lev]] if extra else [])
+            return np.column_stack(cols), k, n
+
+        def fit(c, wording, keep, quad=False, extra=False):
+            return analyze._probit(*design(c, wording, keep, quad, extra))
+
+        diag = ix == iy
 
         def stat(c, keep=slice(None)):
             (a0, b0, g0, d0), (a1, b1, g1, d1) = fit(c, "nonsense", keep), fit(c, "relative", keep)
             q0, q1 = fit(c, "nonsense", keep, quad=True), fit(c, "relative", keep, quad=True)
             (t0p, n0p), (t0m, n0m) = [(v[0][j0], v[1][j0]) for v in (c[("nonsense", 1)], c[("nonsense", -1)])]
             (t1p, n1p), (t1m, n1m) = [(v[0][j0], v[1][j0]) for v in (c[("relative", 1)], c[("relative", -1)])]
+            e0, e1 = fit(c, "nonsense", keep, extra=True), fit(c, "relative", keep, extra=True)
+            pooled = {key: c[key][0][diag].sum() / c[key][1][diag].sum() for key in [(w, s) for w in ("nonsense", "relative") for s in (1, -1)]}
             return np.array([
                 100 * (phi(a0) - 0.5), 100 * (phi(a1 + b1) - phi(a1 - b1)), g0, g1,
                 100 * (phi(a0 + b0) - phi(a0 - b0)), 100 * (phi(a1) - 0.5), d0, d1,
                 100 * (phi(q0[0]) - 0.5), 100 * (phi(q1[0] + q1[1]) - phi(q1[0] - q1[1])),
                 100 * ((t0p + t0m) / (n0p + n0m) - 0.5), 100 * (t1p / n1p - t1m / n1m),
+                100 * (phi(e0[0]) - 0.5), 100 * (phi(e1[0] + e1[1]) - phi(e1[0] - e1[1])),
+                100 * ((pooled[("nonsense", 1)] + pooled[("nonsense", -1)]) / 2 - 0.5), 100 * (pooled[("relative", 1)] - pooled[("relative", -1)]),
             ])
 
         point, draws = analyze._boot(stat, counts, rng)
@@ -247,6 +260,13 @@ def report(root) -> None:
                 t = analyze._straddle(t, dl) | {"drop1_min": drops[:, j].min(), "drop1_max": drops[:, j].max()}
             rows[name] = {"type": ptype, "estimate": name, **t}
         out += list(rows.values())
+        for wording in ("nonsense", "relative"):  # goodness of fit: residual deviance / df (1 = binomial noise only)
+            for label, kw in (("pre-registered", {}), ("corrected (post hoc)", {"extra": True})):
+                X, k, n = design(counts, wording, slice(None), **kw)
+                pr = np.clip(stats.norm.cdf(X @ fit(counts, wording, slice(None), **kw)), 1e-12, 1 - 1e-12)
+                dev = 2 * (special.xlogy(k, k / (n * pr)) + special.xlogy(n - k, (n - k) / (n * (1 - pr)))).sum()
+                fits.append({"type": ptype, "wording": wording, "model": label, "deviance": dev, "df": len(k) - X.shape[1],
+                             "dispersion": dev / (len(k) - X.shape[1])})
         print(f"\n== {ptype}: Delta (z detection X - z detection Y) per cell; smallest |Delta| at {cells[j0]}")
         print(pd.DataFrame({"sx": [x for x, _ in cells], "sy": [y for _, y in cells], "delta": dl}).pivot(index="sx", columns="sy", values="delta").to_string())
         diag = runs[runs.sx.map({v: i for i, v in enumerate(xs)}) == runs.sy.map({v: i for i, v in enumerate(ys)})]
@@ -269,10 +289,14 @@ def report(root) -> None:
             elif v.startswith("CLAIM") and not robust:
                 v = "inconclusive (not robust to the |Delta| form or the local check)"
             res.loc[i, ["verdict", "decision"]] = [v, v]
+    post = res.estimate.str.contains("post hoc")
+    res.loc[post, "decision"] = "(post hoc, not a decision)"
     print("\n== few-shot (k = 9): estimates in accuracy points (g, d: probit slopes); decision = the pre-registered verdict")
     print(res.to_string(index=False))
     print("\n== learning curve (descriptive): T % on the matched diagonal by k (m = +1 correct / BRALTO for X, -1 swapped)")
     print(pd.concat(curves).pivot_table(index=["type", "wording", "m"], columns="pairs", values="T_pct").to_string())
+    print("\n== goodness of fit of the probit over 9 cells x 2 arms (dispersion > ~2: the model, not noise, limits the SEs)")
+    print(pd.DataFrame(fits).to_string(index=False))
     res.to_csv(pathlib.Path(root) / "icl_analysis.csv", index=False)
 
 

@@ -398,14 +398,17 @@ def fm_checks(root: pathlib.Path, ptype: str, design: Design) -> pd.DataFrame:
     for i, (x, y) in enumerate(zip(*design.levels[ptype], strict=True)):
         pct = {f"{task}_{w}": 100 * k / n for task in t for w, key in (("w0", (a, round(x, 4))), ("w1", (b, round(y, 4))))
                for k, n in [t[task][key]]}
-        rows.append({"type": ptype, "level": FM_TARGETS[i], "w0": x, "w1": y, **pct})
+        se = 100 * np.sqrt(sum(p * (1 - p) / n for k, n in (t["loc"][(a, round(x, 4))], t["loc"][(b, round(y, 4))]) for p in [k / n]))
+        rows.append({"type": ptype, "level": FM_TARGETS[i], "w0": x, "w1": y, **pct, "loc_diff_se": se})
     return pd.DataFrame(rows)
 
 
 def gate_fm(root: pathlib.Path) -> bool:
     """Round 2, A, before fm_where is submitted (docs/plan-02-extensions.md): per type, Delta (z P(chose the first-third
-    copy) in fm_where_stronger) straddles 0 over the 9 crossed cells, the thirds' measured localization is within 3
-    points at each level, and comprehension is >= 95% in both thirds."""
+    copy) in fm_where_stronger) straddles 0 over the 9 crossed cells, the thirds' measured localization is not shown to
+    differ by more than 3 points at any level (fails only if the 90% CI of the difference lies beyond +-3: with one run of
+    1000 per third, SE ~2 points, a plain |difference| <= 3 would fail a perfect match 62% of the time over the 6
+    checks; amended before any fm_match data), and comprehension is >= 95% in both thirds."""
     design, ok = fm_design(), True
     pd.set_option("display.width", 250, "display.max_columns", None, "display.float_format", "{:.4g}".format)
     for t in TYPES:
@@ -413,12 +416,12 @@ def gate_fm(root: pathlib.Path) -> bool:
         delta = _z(s.kx.to_numpy(), s.n.to_numpy())
         c = fm_checks(root, t, design)
         straddle = bool(delta.min() < 0 < delta.max())
-        matched = bool(((c.loc_w0 - c.loc_w1).abs() <= 3).all())
+        matched = bool(((c.loc_w0 - c.loc_w1).abs() - 1.645 * c.loc_diff_se <= 3).all())
         intact = bool((c[["topic_w0", "topic_w1"]] >= 95).all().all())
         ok &= straddle and matched and intact
         print(f"== {t}: Delta (z) per cell\n" + s.assign(delta=delta).pivot(index="sx", columns="sy", values="delta").to_string())
         print(c.to_string(index=False))
-        print(f"{t}: Delta straddles 0: {straddle}; localization within 3 points: {matched}; comprehension >= 95%: {intact}\n")
+        print(f"{t}: Delta straddles 0: {straddle}; localization not shown to differ by > 3 points: {matched}; comprehension >= 95%: {intact}\n")
     print("GATE PASSED: submit fm_where" if ok else "GATE FAILED: see docs/plan-02-extensions.md, A (pre-registered fallback)")
     return ok
 

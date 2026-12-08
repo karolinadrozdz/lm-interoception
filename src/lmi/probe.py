@@ -374,8 +374,8 @@ def analyse(npz: dict, d, device=None) -> dict:
     for w_ in (0, 1):  # intensity diagnostic
         m = window == w_
         res[f"slope_window{w_}"] = _est(float(np.polyfit(level[m], probe[m], 1)[0]), _slope_draws(probe[m], level[m], W[:, m]))
-    mags = np.concatenate([npz["norms"][0, :, int(npz.get("after", 0)):].reshape(n, -1),
-                           npz["delta_norms"][:, int(npz.get("after", 0)):].reshape(n, -1)], 1)
+    mags = np.concatenate([npz["norms"][0, :, int(npz["after"]):].reshape(n, -1),
+                           npz["delta_norms"][:, int(npz["after"]):].reshape(n, -1)], 1)
     res["magnitude_multilayer_acc"] = float(((ridge_oof(torch.as_tensor(mags, device=device), window, folds)[0] > 0) == (window == 1)).mean())
     return res
 

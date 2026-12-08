@@ -1,0 +1,10 @@
+# Stage fm_match: "which sentence?" per window at the exact where strengths (matched on localization (60 / 67.5 / 75% when the third is perturbed alone; src/lmi/levels.py): F [0.1567,0.1847,0.2023], M [0.5293,0.5905,0.7043]): the salience covariate.
+program: spe-localize
+name: qwen3_14b-fm-match-loc-dropout
+parameters:
+  model: {value: qwen3_14b}
+  experiment.stage: {value: fm_match}
+  experiment.num_samples: {value: 1000}
+  experiment.sentences_file: {value: data/sentences/15tok.txt}
+  perturbation.target_perturbation: {value: DROPOUT}
+  hydra_overrides: {values: ["perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.1567", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.1847", "perturbation.first_layer=0 perturbation.last_layer=12 perturbation.dropout_rate=0.2023", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.5293", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.5905", "perturbation.first_layer=13 perturbation.last_layer=26 perturbation.dropout_rate=0.7043"]}
